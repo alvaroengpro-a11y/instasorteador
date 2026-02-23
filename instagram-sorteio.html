@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>InstaSort — Sorteio de Comentários</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --ig1: #f58529;
+    --ig2: #dd2a7b;
+    --ig3: #8134af;
+    --ig4: #515bd4;
+    --bg: #0a0a0f;
+    --surface: rgba(255,255,255,0.04);
+    --border: rgba(255,255,255,0.08);
+    --text: #f0eef8;
+    --muted: rgba(240,238,248,0.45);
+    --radius: 20px;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* BG mesh */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 20% -10%, rgba(81,91,212,0.18) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 80% 110%, rgba(221,42,123,0.14) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 50% 50%, rgba(245,133,41,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0 20px 80px;
+  }
+
+  /* HEADER */
+  header {
+    text-align: center;
+    padding: 60px 0 48px;
+  }
+
+  .logo-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 64px; height: 64px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--ig1), var(--ig2), var(--ig3), var(--ig4));
+    margin-bottom: 20px;
+    box-shadow: 0 8px 32px rgba(221,42,123,0.35);
+  }
+  .logo-mark svg { width: 32px; height: 32px; fill: white; }
+
+  h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.2rem, 5vw, 3.2rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    background: linear-gradient(135deg, #fff 30%, rgba(245,133,41,0.9));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.1;
+    margin-bottom: 12px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 1.05rem;
+    font-weight: 300;
+    letter-spacing: 0.01em;
+  }
+
+  /* CARD */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    backdrop-filter: blur(20px);
+    padding: 32px;
+    margin-bottom: 24px;
+  }
+
+  /* INPUT SECTION */
+  .input-wrap {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .input-group {
+    flex: 1;
+    min-width: 260px;
+    position: relative;
+  }
+
+  .input-group input {
+    width: 100%;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px 20px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .input-group input::placeholder { color: var(--muted); }
+  .input-group input:focus {
+    border-color: rgba(221,42,123,0.5);
+    box-shadow: 0 0 0 3px rgba(221,42,123,0.12);
+  }
+
+  .btn-fetch {
+    flex-shrink: 0;
+    background: linear-gradient(135deg, var(--ig1), var(--ig2), var(--ig3));
+    border: none;
+    border-radius: 14px;
+    padding: 16px 28px;
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 0.95rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
+    box-shadow: 0 4px 20px rgba(221,42,123,0.3);
+  }
+  .btn-fetch:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(221,42,123,0.45); }
+  .btn-fetch:active { transform: translateY(0); }
+  .btn-fetch:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* NOTE */
+  .note {
+    margin-top: 16px;
+    padding: 14px 18px;
+    background: rgba(245,133,41,0.08);
+    border: 1px solid rgba(245,133,41,0.2);
+    border-radius: 12px;
+    font-size: 0.83rem;
+    color: rgba(245,133,41,0.9);
+    line-height: 1.5;
+  }
+  .note strong { font-weight: 600; }
+
+  /* DEMO BUTTON */
+  .demo-btn {
+    display: inline-block;
+    margin-top: 10px;
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 16px;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .demo-btn:hover { border-color: rgba(255,255,255,0.2); color: var(--text); }
+
+  /* POST PREVIEW */
+  #postSection { display: none; }
+
+  .post-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 24px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .profile-pic {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--ig1), var(--ig2), var(--ig3), var(--ig4));
+    padding: 2px;
+    flex-shrink: 0;
+  }
+  .profile-pic img {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid var(--bg);
+    display: block;
+  }
+
+  .profile-info { flex: 1; }
+  .profile-username {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: -0.01em;
+  }
+  .profile-name { color: var(--muted); font-size: 0.85rem; margin-top: 2px; }
+
+  .ig-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, var(--ig1), var(--ig2), var(--ig3), var(--ig4));
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    flex-shrink: 0;
+  }
+
+  .post-media {
+    margin-bottom: 20px;
+    border-radius: 16px;
+    overflow: hidden;
+    max-height: 420px;
+    background: rgba(255,255,255,0.03);
+  }
+  .post-media img {
+    width: 100%;
+    max-height: 420px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .post-caption {
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: rgba(240,238,248,0.88);
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .post-caption .at {
+    color: var(--ig4);
+    font-weight: 500;
+  }
+
+  .post-stats {
+    display: flex;
+    gap: 20px;
+    padding: 16px 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .stat { display: flex; align-items: center; gap: 6px; }
+  .stat svg { width: 16px; height: 16px; opacity: 0.7; }
+
+  /* COMMENTS */
+  #commentsSection { display: none; }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .count-badge {
+    background: linear-gradient(135deg, var(--ig2), var(--ig3));
+    border-radius: 20px;
+    padding: 3px 12px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .comments-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 4px;
+    margin-bottom: 24px;
+  }
+  .comments-list::-webkit-scrollbar { width: 4px; }
+  .comments-list::-webkit-scrollbar-track { background: transparent; }
+  .comments-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+
+  .comment-item {
+    display: flex;
+    gap: 12px;
+    padding: 14px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    transition: all 0.2s;
+    animation: fadeIn 0.3s ease both;
+  }
+  .comment-item:hover { background: rgba(255,255,255,0.06); border-color: rgba(255,255,255,0.12); }
+  .comment-item.winner {
+    background: linear-gradient(135deg, rgba(221,42,123,0.12), rgba(81,91,212,0.12));
+    border-color: rgba(221,42,123,0.35);
+    box-shadow: 0 0 24px rgba(221,42,123,0.15);
+  }
+
+  .comment-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--ig1), var(--ig2), var(--ig3));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.8rem;
+    flex-shrink: 0;
+  }
+
+  .comment-body { flex: 1; }
+  .comment-user {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .comment-user span { color: var(--ig4); }
+  .comment-text {
+    font-size: 0.88rem;
+    color: rgba(240,238,248,0.75);
+    line-height: 1.5;
+  }
+  .comment-likes {
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-top: 6px;
+    display: flex; align-items: center; gap: 4px;
+  }
+
+  /* SORT BUTTON */
+  .sort-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .btn-sort {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, var(--ig1) 0%, var(--ig2) 40%, var(--ig3) 80%, var(--ig4));
+    border: none;
+    border-radius: 16px;
+    padding: 18px 48px;
+    color: white;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.1rem;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    box-shadow: 0 6px 30px rgba(221,42,123,0.4);
+  }
+  .btn-sort::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgba(255,255,255,0.15) 0%, transparent 100%);
+  }
+  .btn-sort:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 12px 40px rgba(221,42,123,0.55); }
+  .btn-sort:active { transform: scale(0.98); }
+  .btn-sort.spinning { animation: pulse 0.5s ease; }
+
+  /* WINNER CARD */
+  #winnerCard {
+    display: none;
+    text-align: center;
+    padding: 32px;
+    background: linear-gradient(135deg, rgba(221,42,123,0.1), rgba(81,91,212,0.1));
+    border: 1px solid rgba(221,42,123,0.3);
+    border-radius: var(--radius);
+    position: relative;
+    overflow: hidden;
+    margin-top: 24px;
+  }
+  #winnerCard::before {
+    content: '';
+    position: absolute;
+    inset: -50%;
+    background: conic-gradient(from 0deg at 50% 50%, transparent 0deg, rgba(221,42,123,0.05) 60deg, transparent 120deg);
+    animation: spin 8s linear infinite;
+  }
+
+  .winner-trophy {
+    font-size: 3rem;
+    margin-bottom: 12px;
+    animation: bounce 0.6s ease;
+  }
+  .winner-label {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.8rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ig2);
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+  .winner-username {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--ig1), var(--ig2), var(--ig3));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 8px;
+  }
+  .winner-comment {
+    color: var(--muted);
+    font-size: 0.95rem;
+    line-height: 1.5;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* LOADER */
+  .loader {
+    display: none;
+    justify-content: center;
+    padding: 40px;
+  }
+  .loader.active { display: flex; }
+  .spinner {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: var(--ig2);
+    animation: spin 0.8s linear infinite;
+  }
+
+  /* CONFETTI */
+  .confetti-piece {
+    position: fixed;
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    pointer-events: none;
+    animation: confettiFall 1.5s ease forwards;
+    z-index: 999;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  @keyframes bounce { 0%,100% { transform: scale(1); } 40% { transform: scale(1.3); } 70% { transform: scale(0.9); } }
+  @keyframes confettiFall {
+    0% { opacity: 1; transform: translateY(-10px) rotate(0deg); }
+    100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+  }
+
+  @media (max-width: 600px) {
+    .card { padding: 20px; }
+    .input-wrap { flex-direction: column; }
+    .btn-fetch { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-mark">
+      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>
+      </svg>
+    </div>
+    <h1>InstaSort</h1>
+    <p class="subtitle">Sorteio justo de comentários do Instagram</p>
+  </header>
+
+  <!-- INPUT CARD -->
+  <div class="card">
+    <div class="input-wrap">
+      <div class="input-group">
+        <input type="text" id="urlInput" placeholder="Cole o link do post do Instagram…" />
+      </div>
+      <button class="btn-fetch" id="btnFetch" onclick="fetchPost()">
+        🔍 Buscar Post
+      </button>
+    </div>
+    <div class="note">
+      <strong>⚠️ Importante:</strong> A API oficial do Instagram requer autenticação OAuth e aprovação da Meta para acessar comentários de posts públicos. Esta demo simula o comportamento com dados de exemplo. Para uso real em produção, configure o <strong>Instagram Graph API</strong> com seu token de acesso.
+    </div>
+    <button class="demo-btn" onclick="loadDemo()">▶ Ver demonstração com dados de exemplo</button>
+  </div>
+
+  <!-- LOADER -->
+  <div class="loader" id="loader"><div class="spinner"></div></div>
+
+  <!-- POST SECTION -->
+  <div class="card" id="postSection">
+    <div class="post-header">
+      <div class="profile-pic">
+        <img id="profilePic" src="" alt="Foto de perfil" />
+      </div>
+      <div class="profile-info">
+        <div class="profile-username" id="profileUsername">@usuario</div>
+        <div class="profile-name" id="profileName">Nome do perfil</div>
+      </div>
+      <div class="ig-badge">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="white"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
+        Instagram
+      </div>
+    </div>
+
+    <div class="post-media" id="postMedia"></div>
+
+    <div class="post-caption" id="postCaption"></div>
+
+    <div class="post-stats">
+      <div class="stat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"></path></svg>
+        <span id="likesCount">0 curtidas</span>
+      </div>
+      <div class="stat">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"></path></svg>
+        <span id="commentsCount">0 comentários</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMMENTS SECTION -->
+  <div class="card" id="commentsSection">
+    <div class="section-header">
+      <div class="section-title">
+        💬 Comentários
+        <span class="count-badge" id="commentsBadge">0</span>
+      </div>
+    </div>
+
+    <div class="comments-list" id="commentsList"></div>
+
+    <div class="sort-area">
+      <button class="btn-sort" id="btnSort" onclick="sortear()">
+        🎲 Sortear Comentário
+      </button>
+    </div>
+
+    <div id="winnerCard">
+      <div class="winner-trophy">🏆</div>
+      <div class="winner-label">✨ Comentário Sorteado ✨</div>
+      <div class="winner-username" id="winnerUsername"></div>
+      <div class="winner-comment" id="winnerComment"></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+let comments = [];
+
+const DEMO_DATA = {
+  username: "natureza.brasil",
+  name: "Natureza Brasil 🌿",
+  profilePic: "https://i.pravatar.cc/150?img=47",
+  image: "https://images.unsplash.com/photo-1501854140801-50d01698950b?w=800&q=80",
+  caption: "🌊 A natureza nunca deixa de nos surpreender! Essa vista incrível do amanhecer na Serra da Canastra ficou guardada no coração. Quem sonha em visitar um dia? 🏔️✨ #NaturezaBrasileira #SerraDaCanastra #Viagem #Paisagem #Brasil",
+  likes: 4_782,
+  comments: [
+    { username: "lucas_aventuras", text: "Que lugar incrível! Preciso visitar urgente 😍", likes: 42 },
+    { username: "manu.foto", text: "Foto perfeita! Você é incrível 🤩📸", likes: 18 },
+    { username: "pedro_trilhas", text: "Fui ano passado, é ainda mais lindo pessoalmente!", likes: 67 },
+    { username: "ju.viajante", text: "Adoro demais esse lugar! Saudades 💚", likes: 29 },
+    { username: "rafa_natureza", text: "Que amanhecer! A hora que a luz bate na montanha é mágica ✨", likes: 55 },
+    { username: "carol_br", text: "Já tá na minha lista de destinos! @pedro_trilhas foi junto?", likes: 11 },
+    { username: "thiago.explora", text: "Ainda não fui mas essa foto me convenceu 🙌", likes: 34 },
+    { username: "ana.wanderlust", text: "Perfeita. Não tem como melhorar isso. 🌅", likes: 88 },
+    { username: "felipe_clicks", text: "Que cena de cinema! Que câmera você usou?", likes: 15 },
+    { username: "bea.viagem", text: "Sonho realizar essa trilha algum dia ❤️🌿", likes: 23 },
+    { username: "igor_picos", text: "Juro que fui nesse exato lugar! Nunca me esqueci 🏔️", likes: 41 },
+    { username: "mari_fotos", text: "Simplesmente lindo demais pra existir 😭💙", likes: 77 },
+    { username: "dani_serra", text: "Fui na semana passada! A névoa estava igualzinha!", likes: 59 },
+    { username: "gui.natureza", text: "Natureza do Brasil não tem igual no mundo! 🇧🇷💚", likes: 93 },
+    { username: "lara_montanha", text: "Quero ir tanto quanto eu quero nessa época do ano!! 😍", likes: 38 },
+  ]
+};
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+async function fetchPost() {
+  const url = document.getElementById('urlInput').value.trim();
+  if (!url) {
+    shakeInput();
+    return;
+  }
+
+  // Simula loading e carrega demo com URL
+  await simulateLoad();
+  displayData(DEMO_DATA);
+}
+
+async function loadDemo() {
+  document.getElementById('urlInput').value = 'https://www.instagram.com/p/exemplo_demo/';
+  await simulateLoad();
+  displayData(DEMO_DATA);
+}
+
+function shakeInput() {
+  const input = document.querySelector('.input-group input');
+  input.style.borderColor = 'rgba(221,42,123,0.6)';
+  input.style.boxShadow = '0 0 0 3px rgba(221,42,123,0.15)';
+  input.placeholder = 'Cole um link do Instagram primeiro…';
+  setTimeout(() => {
+    input.style.borderColor = '';
+    input.style.boxShadow = '';
+    input.placeholder = 'Cole o link do post do Instagram…';
+  }, 2000);
+}
+
+async function simulateLoad() {
+  const loader = document.getElementById('loader');
+  const btn = document.getElementById('btnFetch');
+  btn.disabled = true;
+  btn.textContent = '⏳ Buscando…';
+  loader.classList.add('active');
+  document.getElementById('postSection').style.display = 'none';
+  document.getElementById('commentsSection').style.display = 'none';
+  document.getElementById('winnerCard').style.display = 'none';
+  await sleep(1400);
+  loader.classList.remove('active');
+  btn.disabled = false;
+  btn.textContent = '🔍 Buscar Post';
+}
+
+function displayData(data) {
+  // Profile
+  document.getElementById('profilePic').src = data.profilePic;
+  document.getElementById('profileUsername').textContent = '@' + data.username;
+  document.getElementById('profileName').textContent = data.name;
+
+  // Image
+  const media = document.getElementById('postMedia');
+  media.innerHTML = `<img src="${data.image}" alt="Post" onerror="this.parentElement.style.display='none'" />`;
+
+  // Caption
+  const cap = data.caption.replace(/(#\w+)/g, '<span class="at">$1</span>').replace(/(@\w+)/g, '<span class="at">$1</span>');
+  document.getElementById('postCaption').innerHTML = cap;
+
+  // Stats
+  document.getElementById('likesCount').textContent = data.likes.toLocaleString('pt-BR') + ' curtidas';
+  document.getElementById('commentsCount').textContent = data.comments.length + ' comentários';
+
+  // Show post
+  document.getElementById('postSection').style.display = 'block';
+
+  // Comments
+  comments = data.comments;
+  renderComments();
+  document.getElementById('commentsSection').style.display = 'block';
+  document.getElementById('commentsBadge').textContent = comments.length;
+
+  document.getElementById('postSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderComments() {
+  const list = document.getElementById('commentsList');
+  list.innerHTML = '';
+  comments.forEach((c, i) => {
+    const initial = c.username[0].toUpperCase();
+    const colors = ['#f58529','#dd2a7b','#8134af','#515bd4','#e1306c','#5851d8'];
+    const color = colors[i % colors.length];
+    const div = document.createElement('div');
+    div.className = 'comment-item';
+    div.id = `comment-${i}`;
+    div.style.animationDelay = `${i * 0.04}s`;
+    div.innerHTML = `
+      <div class="comment-avatar" style="background: ${color}">${initial}</div>
+      <div class="comment-body">
+        <div class="comment-user"><span>@${c.username}</span></div>
+        <div class="comment-text">${c.text}</div>
+        ${c.likes ? `<div class="comment-likes">❤ ${c.likes}</div>` : ''}
+      </div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+async function sortear() {
+  if (!comments.length) return;
+
+  const btn = document.getElementById('btnSort');
+  const winnerCard = document.getElementById('winnerCard');
+  winnerCard.style.display = 'none';
+
+  // Remove old winner highlight
+  document.querySelectorAll('.comment-item.winner').forEach(el => el.classList.remove('winner'));
+
+  // Animate button
+  btn.classList.add('spinning');
+  btn.textContent = '🎲 Sorteando…';
+  btn.disabled = true;
+
+  // Roleta visual: pisca vários comentários
+  const list = document.getElementById('commentsList');
+  const items = list.querySelectorAll('.comment-item');
+  let rounds = 20;
+  let delay = 60;
+
+  for (let i = 0; i < rounds; i++) {
+    items.forEach(el => el.classList.remove('winner'));
+    const ri = Math.floor(Math.random() * items.length);
+    items[ri].classList.add('winner');
+    items[ri].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    await sleep(delay);
+    if (i > 12) delay += 30;
+    else if (i > 7) delay += 15;
+  }
+
+  // Final winner
+  const winnerIndex = Math.floor(Math.random() * comments.length);
+  const winner = comments[winnerIndex];
+
+  items.forEach(el => el.classList.remove('winner'));
+  const winnerEl = document.getElementById(`comment-${winnerIndex}`);
+  winnerEl.classList.add('winner');
+  winnerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  await sleep(300);
+
+  // Show winner card
+  document.getElementById('winnerUsername').textContent = '@' + winner.username;
+  document.getElementById('winnerComment').textContent = '"' + winner.text + '"';
+  winnerCard.style.display = 'block';
+  winnerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+  btn.classList.remove('spinning');
+  btn.textContent = '🎲 Sortear Novamente';
+  btn.disabled = false;
+
+  launchConfetti();
+}
+
+function launchConfetti() {
+  const colors = ['#f58529','#dd2a7b','#8134af','#515bd4','#ffd700','#00e676'];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement('div');
+    el.className = 'confetti-piece';
+    el.style.cssText = `
+      left: ${Math.random() * 100}vw;
+      top: ${Math.random() * -10}vh;
+      background: ${colors[Math.floor(Math.random() * colors.length)]};
+      width: ${4 + Math.random() * 8}px;
+      height: ${4 + Math.random() * 8}px;
+      animation-duration: ${1 + Math.random() * 1.5}s;
+      animation-delay: ${Math.random() * 0.5}s;
+      border-radius: ${Math.random() > 0.5 ? '50%' : '2px'};
+    `;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}
+</script>
+</body>
+</html>
